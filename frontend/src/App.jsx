@@ -79,6 +79,7 @@ function Dashboard() {
           month={month}
           onMonth={(m) => { setTarget(undefined); loadSummary(m); }}
           onTargetSaved={setTarget}
+          onSwitchTab={setTab}
         />
       )}
       {tab === "Spending" && <SpendingTab summary={summary} txns={txns} />}
