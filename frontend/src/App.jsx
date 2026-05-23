@@ -3,7 +3,7 @@ import SecretGate from "./components/SecretGate.jsx";
 import OverviewTab from "./tabs/OverviewTab.jsx";
 import SpendingTab from "./tabs/SpendingTab.jsx";
 import CardsTab from "./tabs/CardsTab.jsx";
-import { getSummary, getTransactions, getUtilization, saveCardLimit, refreshBalances } from "./api.js";
+import { getSummary, getTransactions, getUtilization, saveCardLimit, refreshBalances, getTarget } from "./api.js";
 
 const TABS = ["Overview", "Spending", "Cards"];
 
@@ -19,6 +19,7 @@ function Dashboard() {
   const [tab, setTab] = useState("Overview");
   const [month, setMonth] = useState(null);
   const [summary, setSummary] = useState(null);
+  const [target, setTarget] = useState(undefined); // undefined=loading, null=no target, number=set
   const [txns, setTxns] = useState([]);
   const [util, setUtil] = useState(null);
   const [err, setErr] = useState("");
@@ -28,6 +29,10 @@ function Dashboard() {
       const s = await getSummary(m);
       setSummary(s);
       setMonth(s.month);
+      // Fetch target in parallel after we know the month
+      getTarget(s.month)
+        .then((r) => setTarget(r.target))
+        .catch(() => setTarget(null));
     } catch (e) { setErr(e.message); }
   }, []);
 
@@ -67,7 +72,15 @@ function Dashboard() {
           {err} <button onClick={() => setErr("")}>×</button>
         </div>
       )}
-      {tab === "Overview" && <OverviewTab summary={summary} onMonth={(m) => loadSummary(m)} />}
+      {tab === "Overview" && (
+        <OverviewTab
+          summary={summary}
+          target={target}
+          month={month}
+          onMonth={(m) => { setTarget(undefined); loadSummary(m); }}
+          onTargetSaved={setTarget}
+        />
+      )}
       {tab === "Spending" && <SpendingTab summary={summary} txns={txns} />}
       {tab === "Cards" && <CardsTab util={util} onSaveLimit={onSaveLimit} onRefresh={onRefresh} />}
     </div>

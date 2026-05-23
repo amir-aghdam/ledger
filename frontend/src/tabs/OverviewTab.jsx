@@ -1,7 +1,8 @@
 import StatCard from "../components/StatCard.jsx";
 import MonthSwitcher from "../components/MonthSwitcher.jsx";
+import BudgetRing from "../components/BudgetRing.jsx";
 
-export default function OverviewTab({ summary, onMonth }) {
+export default function OverviewTab({ summary, target, month, onMonth, onTargetSaved }) {
   if (!summary) return <p style={{ color: "var(--text-dim)" }}>Loading…</p>;
   return (
     <div>
@@ -16,6 +17,14 @@ export default function OverviewTab({ summary, onMonth }) {
         <StatCard label="Income" value={summary.income} accent="var(--pos)" />
         <StatCard label="Spending" value={summary.spending} accent="var(--neg)" />
       </div>
+      {month && target !== undefined && (
+        <BudgetRing
+          spending={summary.spending}
+          target={target}
+          month={month}
+          onTargetSaved={onTargetSaved}
+        />
+      )}
       <p className="dim-note">Note: figures use sandbox data and are uncalibrated until real banks are connected.</p>
     </div>
   );
