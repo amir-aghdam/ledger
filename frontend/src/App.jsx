@@ -2,10 +2,10 @@ import { useEffect, useState, useCallback } from "react";
 import SecretGate from "./components/SecretGate.jsx";
 import OverviewTab from "./tabs/OverviewTab.jsx";
 import SpendingTab from "./tabs/SpendingTab.jsx";
-import CardsTab from "./tabs/CardsTab.jsx";
+import DebtTab from "./tabs/DebtTab.jsx";
 import { getSummary, getTransactions, getUtilization, saveCardLimit, refreshBalances, getTarget } from "./api.js";
 
-const TABS = ["Overview", "Spending", "Cards"];
+const TABS = ["Overview", "Spending", "Debt"];
 
 export default function App() {
   return (
@@ -44,7 +44,7 @@ function Dashboard() {
   }, [month]);
 
   useEffect(() => {
-    if (tab === "Cards" && !util) {
+    if (tab === "Debt" && !util) {
       getUtilization().then(setUtil).catch((e) => setErr(e.message));
     }
   }, [tab, util]);
@@ -83,7 +83,7 @@ function Dashboard() {
         />
       )}
       {tab === "Spending" && <SpendingTab summary={summary} txns={txns} />}
-      {tab === "Cards" && <CardsTab util={util} onSaveLimit={onSaveLimit} onRefresh={onRefresh} />}
+      {tab === "Debt" && <DebtTab util={util} onSaveLimit={onSaveLimit} onRefresh={onRefresh} />}
     </div>
   );
 }
