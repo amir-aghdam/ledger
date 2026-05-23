@@ -6,3 +6,4 @@ certs/
 *.sqlite
 *.db
 .DS_Store
+data/
