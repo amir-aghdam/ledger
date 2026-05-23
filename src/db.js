@@ -70,6 +70,12 @@ function migrate() {
       updated_at TEXT NOT NULL DEFAULT (datetime('now')),
       UNIQUE(account_id)
     );
+    CREATE TABLE IF NOT EXISTS spending_targets (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      month TEXT UNIQUE NOT NULL,
+      target_amount TEXT NOT NULL,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
   `);
 }
 
@@ -278,4 +284,18 @@ export function listMonths() {
 // All active enrollments (for balance refresh). status defaults to 'active'.
 export function listActiveEnrollments() {
   return db.prepare(`SELECT * FROM enrollments WHERE status = 'active'`).all();
+}
+
+// --- Spending targets ---
+export function getTarget(month) {
+  return db.prepare(`SELECT * FROM spending_targets WHERE month = ?`).get(month);
+}
+
+export function setTarget({ month, amount }) {
+  db.prepare(
+    `INSERT INTO spending_targets (month, target_amount)
+     VALUES (?, ?)
+     ON CONFLICT(month) DO UPDATE SET
+       target_amount = excluded.target_amount, updated_at = datetime('now')`
+  ).run(month, String(amount));
 }
