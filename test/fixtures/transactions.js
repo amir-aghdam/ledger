@@ -8,7 +8,11 @@ export function tx({ id, date, amount, status = "posted", category = "general", 
     amount,
     status,
     type,
-    description: `${counterparty} purchase`,
-    details: { processing_status: "complete", category, counterparty: { name: counterparty, type: "organization" } },
+    description: counterparty ? `${counterparty} purchase` : "purchase",
+    details: {
+      processing_status: "complete",
+      category,
+      counterparty: counterparty !== null ? { name: counterparty, type: "organization" } : { name: null, type: "organization" },
+    },
   };
 }

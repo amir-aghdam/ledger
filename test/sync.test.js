@@ -96,3 +96,15 @@ test("idempotent replay produces no changes the second time", () => {
   assert.equal(stats.inserted, 0);
   assert.equal(stats.updated, 1); // matched by id, re-written identically
 });
+
+test("two same-amount null-counterparty txns within 3 days do NOT merge", () => {
+  const db = fakeDb();
+  // Two distinct payments, same amount, 2 days apart, no counterparty name.
+  const a = tx({ id: "txn_p1", date: "2026-05-01", amount: "1200.00", counterparty: null });
+  const b = tx({ id: "txn_p2", date: "2026-05-03", amount: "1200.00", counterparty: null });
+  reconcile(db, ACCOUNT_ID, [a]);
+  const stats = reconcile(db, ACCOUNT_ID, [b]);
+  assert.equal(db.rows.length, 2, "distinct null-counterparty txns must not merge");
+  assert.equal(stats.inserted, 1);
+  assert.equal(stats.updated, 0);
+});

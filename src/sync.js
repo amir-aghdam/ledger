@@ -32,12 +32,17 @@ export function reconcile(dao, accountId, rawList) {
       stats.updated++;
       continue;
     }
-    const fuzzy = dao.findTxFuzzy({
-      accountId,
-      amount: mapped.amount,
-      date: mapped.date,
-      counterpartyName: mapped.counterpartyName,
-    });
+    // Fuzzy dedupe only when we have a counterparty name to disambiguate — otherwise
+    // same-amount recurring transactions (rent, subscriptions) within the date window
+    // would falsely merge. Without a counterparty, prefer inserting a new row.
+    const fuzzy = mapped.counterpartyName
+      ? dao.findTxFuzzy({
+          accountId,
+          amount: mapped.amount,
+          date: mapped.date,
+          counterpartyName: mapped.counterpartyName,
+        })
+      : null;
     if (fuzzy) {
       dao.updateTxById(fuzzy.id, mapped);
       stats.updated++;
@@ -49,20 +54,23 @@ export function reconcile(dao, accountId, rawList) {
   return stats;
 }
 
-// 10-day lookback from last sync; 24 months on first sync.
+// 10-day lookback from last sync; 24 months on first sync. All math in UTC so it
+// matches toISOString() output regardless of server timezone.
 function computeStartDate(lastSyncedAt) {
   const d = new Date();
   if (lastSyncedAt) {
     const last = new Date(lastSyncedAt);
-    last.setDate(last.getDate() - 10);
+    last.setUTCDate(last.getUTCDate() - 10);
     return last.toISOString().slice(0, 10);
   }
-  d.setMonth(d.getMonth() - 24);
+  d.setUTCMonth(d.getUTCMonth() - 24);
   return d.toISOString().slice(0, 10);
 }
 
-// Orchestrates network + DB for one enrollment. Atomic per enrollment:
-// last_synced_at only advances if everything succeeded.
+// Orchestrates network + DB for one enrollment. Each account's batch is committed in
+// its own SQLite transaction (not one transaction for the whole enrollment). If a later
+// account fails, earlier accounts' rows stay committed but last_synced_at is NOT advanced,
+// so the next run safely re-reconciles them (upserts are idempotent). Eventually consistent.
 export async function syncEnrollment(enrollmentRow) {
   const [db, { listAccounts, listTransactions }] = await Promise.all([
     import("./db.js"),
@@ -96,7 +104,6 @@ export async function syncEnrollment(enrollmentRow) {
     const localAccount = db.getAccountByTellerId(a.id);
     // Paginate the window if it exceeds `count`.
     let fromId;
-    const seen = new Set();
     /* eslint-disable no-constant-condition */
     while (true) {
       const batch = await listTransactions(accessToken, a.id, {
@@ -111,9 +118,9 @@ export async function syncEnrollment(enrollmentRow) {
       totals.skippedPending += stats.skippedPending;
 
       const last = batch[batch.length - 1];
-      if (batch.length < 250 || seen.has(last.id)) break;
-      seen.add(last.id);
-      fromId = last.id; // paginate backward to older transactions
+      if (batch.length < 250) break;        // last page
+      if (fromId === last.id) break;        // cursor didn't advance — stop, never loop forever
+      fromId = last.id;                     // paginate backward to older transactions
     }
   }
 
