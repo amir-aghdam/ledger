@@ -5,6 +5,7 @@ import { config } from "./config.js";
 import * as db from "./db.js";
 import { verifyWebhookSignature } from "./crypto.js";
 import { syncEnrollment } from "./sync.js";
+import { summarize, utilization } from "./aggregate.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -96,6 +97,46 @@ export function createServer() {
     } catch (err) {
       res.status(502).json({ ok: false, error: String(err.message || err) });
     }
+  });
+
+  app.get("/summary", requireSecret, (req, res) => {
+    const month = req.query.month;
+    if (month && !/^\d{4}-\d{2}$/.test(month)) {
+      return res.status(400).json({ error: "month must be YYYY-MM" });
+    }
+    const months = db.listMonths();
+    const target = month || months[0] || new Date().toISOString().slice(0, 7);
+    const rows = db.listMonthRowsWithType(target);
+    const s = summarize(rows);
+    res.json({ month: target, months, ...s });
+  });
+
+  app.get("/utilization", requireSecret, (_req, res) => {
+    const cards = db.listCreditCardsWithBalances();
+    res.json(utilization(cards));
+  });
+
+  app.post("/card-limits", requireSecret, (req, res) => {
+    const { accountId, limit } = req.body || {};
+    if (accountId == null || limit == null || isNaN(parseFloat(limit))) {
+      return res.status(400).json({ error: "accountId and numeric limit required" });
+    }
+    db.setManualCardLimit({ accountId, manualLimit: String(limit) });
+    res.json(utilization(db.listCreditCardsWithBalances()));
+  });
+
+  app.post("/balances/refresh", requireSecret, async (_req, res) => {
+    const enrollments = db.listActiveEnrollments();
+    let refreshed = 0;
+    for (const enr of enrollments) {
+      try {
+        await syncEnrollment(enr); // re-runs accounts+balances+tx; idempotent
+        refreshed++;
+      } catch (err) {
+        console.error("refresh failed for enrollment", enr.id, err.message);
+      }
+    }
+    res.json({ ok: true, enrollmentsRefreshed: refreshed });
   });
 
   // Expose minimal client config to the Connect page (NOT the shared secret).
