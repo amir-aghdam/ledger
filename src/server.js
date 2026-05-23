@@ -139,6 +139,29 @@ export function createServer() {
     res.json({ ok: true, enrollmentsRefreshed: refreshed });
   });
 
+  // Monthly spending targets
+  app.get("/target", requireSecret, (req, res) => {
+    const { month } = req.query;
+    if (!month || !/^\d{4}-\d{2}$/.test(month)) {
+      return res.status(400).json({ error: "month must be YYYY-MM" });
+    }
+    const row = db.getTarget(month);
+    res.json({ month, target: row ? Number(row.target_amount) : null });
+  });
+
+  app.post("/target", requireSecret, (req, res) => {
+    const { month, amount } = req.body || {};
+    if (!month || !/^\d{4}-\d{2}$/.test(month)) {
+      return res.status(400).json({ error: "month must be YYYY-MM" });
+    }
+    const num = parseFloat(amount);
+    if (isNaN(num) || num <= 0) {
+      return res.status(400).json({ error: "amount must be numeric and > 0" });
+    }
+    db.setTarget({ month, amount: String(num) });
+    res.json({ month, target: num });
+  });
+
   // Expose minimal client config to the Connect page (NOT the shared secret).
   app.get("/config.json", (_req, res) => {
     res.json({ tellerAppId: config.tellerAppId, tellerEnv: config.tellerEnv });
