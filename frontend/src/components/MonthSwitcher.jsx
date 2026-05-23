@@ -6,10 +6,10 @@ export default function MonthSwitcher({ months, value, onChange }) {
     if (next) onChange(next);
   };
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: ".75rem", margin: "1rem 0" }}>
-      <button onClick={() => go(1)} disabled={idx >= months.length - 1}>←</button>
-      <strong>{value}</strong>
-      <button onClick={() => go(-1)} disabled={idx <= 0}>→</button>
+    <div className="month-switcher">
+      <button className="month-btn" onClick={() => go(1)} disabled={idx >= months.length - 1}>←</button>
+      <span className="month-label">{value}</span>
+      <button className="month-btn" onClick={() => go(-1)} disabled={idx <= 0}>→</button>
     </div>
   );
 }

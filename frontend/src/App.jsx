@@ -53,17 +53,20 @@ function Dashboard() {
   };
 
   return (
-    <div style={{ fontFamily: "system-ui", maxWidth: 960, margin: "0 auto", padding: "1rem" }}>
-      <h1 style={{ fontSize: "1.4rem" }}>Finance Dashboard</h1>
-      <nav style={{ display: "flex", gap: ".5rem", borderBottom: "1px solid #eee", marginBottom: "1rem" }}>
+    <div className="app-shell">
+      <h1 className="page-title">Finance Dashboard</h1>
+      <nav className="tab-nav">
         {TABS.map((t) => (
-          <button key={t} onClick={() => setTab(t)}
-            style={{ padding: ".5rem .9rem", border: "none", borderBottom: tab === t ? "2px solid #4e79a7" : "2px solid transparent", background: "none", cursor: "pointer", fontWeight: tab === t ? 700 : 400 }}>
+          <button key={t} onClick={() => setTab(t)} className={`tab-btn${tab === t ? " active" : ""}`}>
             {t}
           </button>
         ))}
       </nav>
-      {err && <div style={{ background: "#fdecea", color: "#b71c1c", padding: ".6rem", borderRadius: 6, marginBottom: "1rem" }}>{err} <button onClick={() => setErr("")}>×</button></div>}
+      {err && (
+        <div className="error-banner">
+          {err} <button onClick={() => setErr("")}>×</button>
+        </div>
+      )}
       {tab === "Overview" && <OverviewTab summary={summary} onMonth={(m) => loadSummary(m)} />}
       {tab === "Spending" && <SpendingTab summary={summary} txns={txns} />}
       {tab === "Cards" && <CardsTab util={util} onSaveLimit={onSaveLimit} onRefresh={onRefresh} />}

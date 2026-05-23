@@ -3,12 +3,12 @@ import { money } from "../lib/format.js";
 export default function AccountNets({ byAccount }) {
   if (!byAccount || byAccount.length === 0) return null;
   return (
-    <div style={{ marginTop: "1rem" }}>
-      <h3 style={{ fontSize: "1rem" }}>By account</h3>
+    <div style={{ marginTop: "var(--s4)" }}>
+      <h3 className="sub-title">By account</h3>
       {byAccount.map((a) => (
-        <div key={a.accountName} style={{ display: "flex", justifyContent: "space-between", padding: ".3rem 0", borderBottom: "1px solid #f0f0f0" }}>
+        <div key={a.accountName} className="row-divider">
           <span>{a.accountName}</span>
-          <span style={{ color: a.net < 0 ? "#e15759" : "#59a14f" }}>{money(a.net)}</span>
+          <span className="tabular" style={{ color: a.net < 0 ? "var(--neg)" : "var(--pos)" }}>{money(a.net)}</span>
         </div>
       ))}
     </div>
