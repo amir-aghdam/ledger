@@ -7,3 +7,5 @@ certs/
 *.db
 .DS_Store
 data/
+frontend/node_modules/
+frontend/dist/
