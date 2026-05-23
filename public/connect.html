@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Finance Tracker</title>
+  <script src="https://cdn.teller.io/connect/connect.js"></script>
+  <style>
+    body { font-family: -apple-system, system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; }
+    button { padding: .6rem 1rem; font-size: 1rem; cursor: pointer; }
+    .tx { display: flex; justify-content: space-between; padding: .5rem 0; border-bottom: 1px solid #eee; }
+    .meta { color: #666; font-size: .85rem; }
+    .amt { font-variant-numeric: tabular-nums; }
+    #secretRow input { padding: .5rem; width: 22rem; }
+    h1 { font-size: 1.4rem; }
+  </style>
+</head>
+<body>
+  <h1>Finance Tracker</h1>
+
+  <div id="secretRow">
+    <label>API secret: <input id="secret" type="password" placeholder="API_SHARED_SECRET" /></label>
+    <button id="saveSecret">Save</button>
+  </div>
+
+  <p>
+    <button id="link">Link a bank</button>
+    <button id="refresh">Refresh transactions</button>
+  </p>
+
+  <div id="status" class="meta"></div>
+  <div id="list"></div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const getSecret = () => sessionStorage.getItem("apiSecret") || "";
+
+    $("secret").value = getSecret();
+    $("saveSecret").onclick = () => {
+      sessionStorage.setItem("apiSecret", $("secret").value.trim());
+      setStatus("Secret saved for this session.");
+    };
+
+    function setStatus(msg) { $("status").textContent = msg; }
+
+    async function api(path, opts = {}) {
+      const res = await fetch(path, {
+        ...opts,
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + getSecret(), ...(opts.headers || {}) },
+      });
+      if (!res.ok) throw new Error((await res.text()) || res.status);
+      return res.json();
+    }
+
+    async function loadTransactions() {
+      try {
+        const txns = await api("/transactions");
+        $("list").innerHTML = txns.length ? "" : "<p class='meta'>No transactions yet.</p>";
+        for (const t of txns) {
+          const row = document.createElement("div");
+          row.className = "tx";
+          row.innerHTML =
+            `<div><div>${t.counterparty_name || t.description || "—"}</div>` +
+            `<div class="meta">${t.date} · ${t.account_name || ""} · ${t.teller_category || ""}</div></div>` +
+            `<div class="amt">${t.amount}</div>`;
+          $("list").appendChild(row);
+        }
+      } catch (e) { setStatus("Load failed: " + e.message); }
+    }
+
+    $("refresh").onclick = loadTransactions;
+
+    $("link").onclick = async () => {
+      if (!getSecret()) return setStatus("Enter and save your API secret first.");
+      const cfg = await fetch("/config.json").then((r) => r.json());
+      const teller = TellerConnect.setup({
+        applicationId: cfg.tellerAppId,
+        environment: cfg.tellerEnv,
+        products: ["transactions", "balance"],
+        onSuccess: async (e) => {
+          setStatus("Linked. Syncing…");
+          try {
+            const r = await api("/enrollments", {
+              method: "POST",
+              body: JSON.stringify({
+                accessToken: e.accessToken,
+                enrollmentId: e.enrollment.id,
+              }),
+            });
+            setStatus(`Synced: +${r.totals.inserted} new, ${r.totals.updated} updated.`);
+            loadTransactions();
+          } catch (e) { setStatus("Enroll/sync failed: " + e.message); }
+        },
+        onExit: () => setStatus("Link cancelled."),
+      });
+      teller.open();
+    };
+
+    loadTransactions();
+  </script>
+</body>
+</html>
