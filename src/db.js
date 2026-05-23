@@ -54,6 +54,22 @@ function migrate() {
     );
     CREATE INDEX IF NOT EXISTS idx_tx_account_date ON transactions(account_id, date);
     CREATE INDEX IF NOT EXISTS idx_tx_date ON transactions(date);
+    CREATE TABLE IF NOT EXISTS balances (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+      ledger TEXT,
+      available TEXT,
+      fetched_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(account_id)
+    );
+    CREATE TABLE IF NOT EXISTS card_limits (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+      manual_limit TEXT,
+      teller_hint TEXT,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(account_id)
+    );
   `);
 }
 
@@ -192,4 +208,74 @@ export function inTransaction(fn) {
 
 export function getDb() {
   return db;
+}
+
+// --- Balances ---
+export function upsertBalance({ accountId, ledger, available }) {
+  db.prepare(
+    `INSERT INTO balances (account_id, ledger, available, fetched_at)
+     VALUES (?, ?, ?, datetime('now'))
+     ON CONFLICT(account_id) DO UPDATE SET
+       ledger = excluded.ledger, available = excluded.available, fetched_at = datetime('now')`
+  ).run(accountId, ledger ?? null, available ?? null);
+}
+
+// --- Card limits ---
+export function upsertCardLimitHint({ accountId, tellerHint }) {
+  db.prepare(
+    `INSERT INTO card_limits (account_id, teller_hint, updated_at)
+     VALUES (?, ?, datetime('now'))
+     ON CONFLICT(account_id) DO UPDATE SET
+       teller_hint = excluded.teller_hint, updated_at = datetime('now')`
+  ).run(accountId, tellerHint ?? null);
+}
+
+export function setManualCardLimit({ accountId, manualLimit }) {
+  db.prepare(
+    `INSERT INTO card_limits (account_id, manual_limit, updated_at)
+     VALUES (?, ?, datetime('now'))
+     ON CONFLICT(account_id) DO UPDATE SET
+       manual_limit = excluded.manual_limit, updated_at = datetime('now')`
+  ).run(accountId, manualLimit ?? null);
+}
+
+// Credit accounts joined with their balance + limit (for utilization).
+export function listCreditCardsWithBalances() {
+  return db
+    .prepare(
+      `SELECT a.id AS account_id, a.name AS account_name, a.last_four,
+              b.ledger, b.available,
+              cl.manual_limit, cl.teller_hint
+       FROM accounts a
+       LEFT JOIN balances b ON b.account_id = a.id
+       LEFT JOIN card_limits cl ON cl.account_id = a.id
+       WHERE a.type = 'credit'`
+    )
+    .all();
+}
+
+// Transactions for a month joined with account type (for summary sign-logic).
+export function listMonthRowsWithType(month) {
+  return db
+    .prepare(
+      `SELECT t.amount, t.teller_category, a.type AS account_type,
+              a.name AS account_name
+       FROM transactions t
+       JOIN accounts a ON a.id = t.account_id
+       WHERE substr(t.date,1,7) = ?`
+    )
+    .all(month);
+}
+
+// Distinct YYYY-MM list (newest first) for the month switcher.
+export function listMonths() {
+  return db
+    .prepare(`SELECT DISTINCT substr(date,1,7) AS m FROM transactions ORDER BY m DESC`)
+    .all()
+    .map((r) => r.m);
+}
+
+// All active enrollments (for balance refresh). status defaults to 'active'.
+export function listActiveEnrollments() {
+  return db.prepare(`SELECT * FROM enrollments WHERE status = 'active'`).all();
 }
