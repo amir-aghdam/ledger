@@ -43,7 +43,10 @@ export function verifyWebhookSignature(rawBody, header, secret) {
   const parts = Object.create(null);
   const sigs = [];
   for (const piece of header.split(",")) {
-    const [k, v] = piece.split("=");
+    const eqIdx = piece.indexOf("=");
+    if (eqIdx === -1) continue;
+    const k = piece.slice(0, eqIdx).trim();
+    const v = piece.slice(eqIdx + 1).trim();
     if (k === "t") parts.t = v;
     else if (k === "v1") sigs.push(v);
   }
@@ -59,8 +62,12 @@ export function verifyWebhookSignature(rawBody, header, secret) {
     .digest("hex");
   const expectedBuf = Buffer.from(expected, "hex");
 
-  return sigs.some((s) => {
+  let ok = false;
+  for (const s of sigs) {
     const sBuf = Buffer.from(s, "hex");
-    return sBuf.length === expectedBuf.length && crypto.timingSafeEqual(sBuf, expectedBuf);
-  });
+    const match =
+      sBuf.length === expectedBuf.length && crypto.timingSafeEqual(sBuf, expectedBuf);
+    ok = ok || match;
+  }
+  return ok;
 }

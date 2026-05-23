@@ -41,3 +41,16 @@ test("verifyWebhookSignature rejects a stale timestamp (>3 min)", () => {
   const header = `t=${ts},v1=${sig}`;
   assert.equal(verifyWebhookSignature(body, header, secret), false);
 });
+
+test("decrypt fails on tampered auth tag", () => {
+  const c = createCipher(key);
+  const blob = c.encrypt("token_abc123");
+  blob[12] ^= 0xff; // flip first byte of the 16-byte auth tag (bytes 12..27)
+  assert.throws(() => c.decrypt(blob));
+});
+
+test("decrypt with wrong key throws", () => {
+  const c1 = createCipher(crypto.randomBytes(32));
+  const c2 = createCipher(crypto.randomBytes(32));
+  assert.throws(() => c2.decrypt(c1.encrypt("token_abc123")));
+});
