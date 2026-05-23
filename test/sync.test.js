@@ -3,10 +3,23 @@ import assert from "node:assert/strict";
 import { reconcile } from "../src/sync.js";
 import { tx } from "./fixtures/transactions.js";
 
-// Fake DB: in-memory store keyed by teller_tx_id, plus fuzzy lookup.
+// Fake DB simulating real SQLite: stores snake_case rows, accepts camelCase write objects.
 function fakeDb(initial = []) {
   const rows = initial.map((r, i) => ({ id: i + 1, ...r }));
   let nextId = rows.length + 1;
+  // Translate a camelCase write object (from mapTx) into a snake_case stored row.
+  const toRow = (t) => ({
+    account_id: t.accountId,
+    teller_tx_id: t.tellerTxId,
+    date: t.date,
+    amount: t.amount,
+    status: t.status,
+    type: t.type,
+    counterparty_name: t.counterpartyName,
+    teller_category: t.tellerCategory,
+    description: t.description,
+    raw_json: t.rawJson,
+  });
   return {
     rows,
     getTxByTellerId: (tid) => rows.find((r) => r.teller_tx_id === tid),
@@ -18,10 +31,10 @@ function fakeDb(initial = []) {
           Math.abs(Date.parse(r.date) - Date.parse(date)) <= 3 * 86400000 &&
           (r.counterparty_name || "") === (counterpartyName || "")
       ),
-    insertTx: (t) => { rows.push({ id: nextId++, ...t }); },
+    insertTx: (t) => { rows.push({ id: nextId++, ...toRow(t) }); },
     updateTxById: (rowId, t) => {
       const idx = rows.findIndex((r) => r.id === rowId);
-      rows[idx] = { ...rows[idx], ...t };
+      rows[idx] = { ...rows[idx], ...toRow(t) };
     },
   };
 }

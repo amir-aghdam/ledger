@@ -1,16 +1,16 @@
-// Map a raw Teller transaction to our DB row shape.
+// Map a raw Teller transaction to our DB row shape (camelCase = db.js named params).
 function mapTx(accountId, raw) {
   return {
-    account_id: accountId,
-    teller_tx_id: raw.id,
+    accountId,
+    tellerTxId: raw.id,
     date: raw.date,
     amount: raw.amount,
     status: raw.status,
     type: raw.type ?? null,
-    counterparty_name: raw.details?.counterparty?.name ?? null,
-    teller_category: raw.details?.category ?? null,
+    counterpartyName: raw.details?.counterparty?.name ?? null,
+    tellerCategory: raw.details?.category ?? null,
     description: raw.description ?? null,
-    raw_json: JSON.stringify(raw),
+    rawJson: JSON.stringify(raw),
   };
 }
 
@@ -26,7 +26,7 @@ export function reconcile(dao, accountId, rawList) {
     }
     const mapped = mapTx(accountId, raw);
 
-    const byId = dao.getTxByTellerId(mapped.teller_tx_id);
+    const byId = dao.getTxByTellerId(mapped.tellerTxId);
     if (byId) {
       dao.updateTxById(byId.id, mapped);
       stats.updated++;
@@ -36,7 +36,7 @@ export function reconcile(dao, accountId, rawList) {
       accountId,
       amount: mapped.amount,
       date: mapped.date,
-      counterpartyName: mapped.counterparty_name,
+      counterpartyName: mapped.counterpartyName,
     });
     if (fuzzy) {
       dao.updateTxById(fuzzy.id, mapped);
@@ -64,8 +64,7 @@ function computeStartDate(lastSyncedAt) {
 // Orchestrates network + DB for one enrollment. Atomic per enrollment:
 // last_synced_at only advances if everything succeeded.
 export async function syncEnrollment(enrollmentRow) {
-  const [{ config }, db, { listAccounts, listTransactions }] = await Promise.all([
-    import("./config.js"),
+  const [db, { listAccounts, listTransactions }] = await Promise.all([
     import("./db.js"),
     import("./teller.js"),
   ]);
