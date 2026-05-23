@@ -103,6 +103,11 @@ export function createServer() {
     res.json({ tellerAppId: config.tellerAppId, tellerEnv: config.tellerEnv });
   });
 
+  // Root serves the Connect page (the v1 "app").
+  app.get("/", (_req, res) => {
+    res.sendFile(join(__dirname, "..", "public", "connect.html"));
+  });
+
   app.use(express.static(join(__dirname, "..", "public")));
 
   return app;
