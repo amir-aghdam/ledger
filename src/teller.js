@@ -50,3 +50,8 @@ export async function listTransactions(accessToken, accountId, { startDate, endD
   const suffix = qs.toString() ? `?${qs}` : "";
   return tellerGet(`/accounts/${accountId}/transactions${suffix}`, accessToken);
 }
+
+// GET /accounts/:id/balances → { ledger, available, ... } (single object).
+export async function listBalances(accessToken, accountId) {
+  return tellerGet(`/accounts/${accountId}/balances`, accessToken);
+}

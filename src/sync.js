@@ -72,7 +72,7 @@ function computeStartDate(lastSyncedAt) {
 // account fails, earlier accounts' rows stay committed but last_synced_at is NOT advanced,
 // so the next run safely re-reconciles them (upserts are idempotent). Eventually consistent.
 export async function syncEnrollment(enrollmentRow) {
-  const [db, { listAccounts, listTransactions }] = await Promise.all([
+  const [db, { listAccounts, listTransactions, listBalances }] = await Promise.all([
     import("./db.js"),
     import("./teller.js"),
   ]);
@@ -81,7 +81,7 @@ export async function syncEnrollment(enrollmentRow) {
   // Refresh accounts.
   const apiAccounts = await listAccounts(accessToken);
   for (const a of apiAccounts) {
-    db.upsertAccount({
+    const localId = db.upsertAccount({
       enrollmentId: enrollmentRow.id,
       tellerAccountId: a.id,
       name: a.name,
@@ -89,6 +89,17 @@ export async function syncEnrollment(enrollmentRow) {
       subtype: a.subtype,
       lastFour: a.last_four,
     });
+    // Balances are best-effort: a failure here must not abort the transaction sync.
+    try {
+      const bal = await listBalances(accessToken, a.id);
+      db.upsertBalance({ accountId: localId, ledger: bal?.ledger, available: bal?.available });
+      if (a.type === "credit" && bal?.ledger != null && bal?.available != null) {
+        const hint = (parseFloat(bal.ledger) + parseFloat(bal.available)).toFixed(2);
+        db.upsertCardLimitHint({ accountId: localId, tellerHint: hint });
+      }
+    } catch (err) {
+      console.error(`balance fetch failed for account ${a.id}:`, err.message);
+    }
   }
 
   // Derive institution name from the accounts API (it's account.institution.name,
