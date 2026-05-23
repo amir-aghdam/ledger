@@ -26,6 +26,9 @@ export function createServer() {
     "/webhooks/teller",
     express.raw({ type: "*/*" }),
     async (req, res) => {
+      if (!Buffer.isBuffer(req.body)) {
+        return res.status(400).json({ error: "missing body" });
+      }
       const raw = req.body.toString("utf8");
       const sig = req.get("teller-signature");
       if (!verifyWebhookSignature(raw, sig, config.webhookSecret)) {
