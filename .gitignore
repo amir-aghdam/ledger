@@ -9,3 +9,8 @@ certs/
 data/
 frontend/node_modules/
 frontend/dist/
+
+# Internal planning docs and blog drafts
+docs/superpowers/
+docs/blog-post*.md
+docs/blog-post*.html
